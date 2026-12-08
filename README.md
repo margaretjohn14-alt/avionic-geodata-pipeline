@@ -15,7 +15,7 @@ obstacles with terrain.
 ## Status
 
 | Step | Topic |
-| --- | --- | --- |
+| --- | --- |
 | 1 | Project setup and CLI skeleton | 
 | 2 | Convert and reproject vector and raster data | 
 | 3 | Quality checks and reports | 
