@@ -1,0 +1,11 @@
+name: geodata
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - gdal
+  - pyogrio
+  - rasterio
+  - pytest
+  - geopandas
+prefix: /home/marga_26/miniforge3/envs/geodata
