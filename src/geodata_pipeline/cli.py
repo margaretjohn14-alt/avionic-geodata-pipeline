@@ -1,4 +1,5 @@
 import argparse
+from geodata_pipeline.convert import convert
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -18,7 +19,8 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.command == "convert":
-        print(f"convert {args.input} -> {args.output} ({args.crs})")  # TODO
+        n = convert(args.input, args.output, args.crs)
+        print(f"Converted {n} features to {args.crs}: {args.output}")  
     elif args.command == "check":
         print(f"check {args.input}")
 
