@@ -6,9 +6,15 @@ build-backend = "setuptools.build_meta"
 name = "geodata-pipeline"
 version = "0.1.0"
 requires-python = ">=3.10"
+dependencies = ["geopandas>=1.0", "pyogrio", "shapely>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
 
 [project.scripts]
 geodata = "geodata_pipeline.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+
