@@ -1,5 +1,7 @@
 import argparse
 from geodata_pipeline.convert import convert
+import sys
+from geodata_pipeline.check import check
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -22,7 +24,14 @@ def main(argv=None):
         n = convert(args.input, args.output, args.crs)
         print(f"Converted {n} features to {args.crs}: {args.output}")  
     elif args.command == "check":
-        print(f"check {args.input}")
+        n, results = check(args.input)
+        print(f"Checked {n} features: {args.input}")
+        failed = False
+        for name, count in results.items():
+            status = "OK  " if count == 0 else "FAIL"
+            print(f"{status} {name}: {count}")
+            failed = failed or count > 0
+        sys.exit(1 if failed else 0)
 
 if __name__ == "__main__":
     main()
