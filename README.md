@@ -5,7 +5,7 @@ A small command-line tool that converts, checks and prepares open geodata
 
 Inspired by public information on avionic map systems. 
 
-![tests](https://github.com/margaretjohn14-alt/avionic-geodata pipeline/actions/workflows/ci.yml/badge.svg)
+![tests](https://github.com/margaretjohn14-alt/avionic-geodata-pipeline/actions/workflows/ci.yml/badge.svg)
 
 ## Why this project
 
@@ -16,14 +16,15 @@ obstacles with terrain.
 
 ## Status
 
-| Step | Topic |
-| --- | --- |
-| 1 | Project setup and CLI skeleton | 
-| 2 | Convert and reproject vector and raster data | 
-| 3 | Quality checks and reports | 
-| 4 | Obstacle layer with terrain elevation | 
-| 5 | Flight corridor check (stretch goal) | 
-| 6 | CI pipeline and documentation |
+| Step | Topic | Status |
+| --- | --- | --- |
+| 1 | Project setup and CLI | Done |
+| 2 | Convert and reproject vector data | Done |
+| 2b | Convert and reproject raster data | To do |
+| 3 | Quality checks for vector data | Done |
+| 4 | Obstacle layer with terrain elevation | To do |
+| 5 | Flight corridor check (stretch goal) | To do |
+| 6 | CI pipeline and documentation | CI done |
 
 ## Install
 
@@ -45,21 +46,52 @@ geodata --help
 
 ## Usage
 
-The command skeleton is in place. T
+### Prepare the test data
+
+Run these commands from the project folder. They download an OpenStreetMap extract for the Karlsruhe region and cut the roads around Karlsruhe and Pforzheim into a shapefile.
 
 ```bash
-# Convert and reproject a file (default CRS: EPSG:32632, UTM zone 32N)
-geodata convert data/roads.shp data/roads.gpkg --crs EPSG:32632
+mkdir -p data
+cd data
+wget https://download.geofabrik.de/europe/germany/baden-wuerttemberg/karlsruhe-regbez-latest.osm.pbf
+ogr2ogr -f "ESRI Shapefile" roads.shp karlsruhe-regbez-latest.osm.pbf lines \
+  -where "highway IS NOT NULL" -spat 8.2 48.7 8.95 49.15
+cd ..
+```
 
-# Run quality checks on a file
+- `lines` is the layer in the OSM file that holds roads and other line features.
+- `-where "highway IS NOT NULL"` keeps only roads and paths.
+- `-spat 8.2 48.7 8.95 49.15` cuts a box (west, south, east, north) around Karlsruhe and Pforzheim.
+- The `data/` folder is not tracked by Git.
+
+### Convert and check
+
+```bash
+geodata convert data/roads.shp data/roads.gpkg      # default CRS: EPSG:32632
 geodata check data/roads.gpkg
 ```
 
-### Planned quality checks
+Example output on the Karlsruhe extract:
 
-- Vector: missing or wrong CRS, invalid or empty geometries, duplicates,
-  missing height values on obstacles
-- Raster: nodata gaps, extent and resolution mismatch, voids in terrain data
+```
+Checked 223527 features: data/roads.gpkg
+OK   wrong or missing CRS: 0
+OK   missing geometries: 0
+OK   empty geometries: 0
+OK   invalid geometries: 0
+OK   duplicate geometries: 0
+OK   zero-length lines: 0
+```
+
+`geodata check` exits with code 1 if any check fails, so it can be used in CI.
+
+### Quality checks
+
+- Implemented (vector): missing or wrong CRS, missing, empty and invalid
+geometries, duplicates (same geometry, `highway` and `other_tags`), zero-length lines.
+
+- Planned: missing height values on obstacles; raster nodata gaps, extent and
+resolution mismatch, voids in terrain data.
 
 ## Data sources
 
@@ -82,22 +114,30 @@ Data is not stored in this repository. Download it into the `data/` folder yours
 
 ```
 avionic-geodata-pipeline/
-  src/geodata_pipeline/   Python package
-    cli.py                Command-line interface
-  tests/                  Tests (pytest)
-  data/                   Local data, not tracked by Git
-  pyproject.toml          Project and build configuration
+  src/geodata_pipeline/  
+    cli.py                
+    check.py
+    convert.py
+  tests/
+    test_check.py
+    test_cli.py
+    test_convert.py                  
+  data/                   
+  pyproject.toml          
+  .githib/workflows/
+  README.md
 ```
 
 ## Development
 
 ```bash
 conda activate geodata
+pip install -e ".[dev]"
 pytest -q
 ```
 ## Findings
 
-- On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version  flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, highway and other_tags.
+- On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, `highway` and `other_tags`.
 
 ## Limitations
 
@@ -105,6 +145,7 @@ pytest -q
 - Not for navigation or flight use.
 - Results depend on the quality and completeness of OpenStreetMap tags,
   for example obstacle heights.
+- Test data was converted through a shapefile, which truncates long text fields, so other_tags may be cut for some features.
 
 ## Licence
 
