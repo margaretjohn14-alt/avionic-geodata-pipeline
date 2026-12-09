@@ -5,6 +5,8 @@ A small command-line tool that converts, checks and prepares open geodata
 
 Inspired by public information on avionic map systems. 
 
+![tests](https://github.com/margaretjohn14-alt/avionic-geodata pipeline/actions/workflows/ci.yml/badge.svg)
+
 ## Why this project
 
 Navigation and moving-map software depends on clean, consistent geodata.
@@ -94,6 +96,7 @@ conda activate geodata
 pytest -q
 ```
 ## Findings
+
 - On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version  flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, highway and other_tags.
 
 ## Limitations
