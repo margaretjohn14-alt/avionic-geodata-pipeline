@@ -20,7 +20,7 @@ obstacles with terrain.
 | --- | --- | --- |
 | 1 | Project setup and CLI | Done |
 | 2 | Convert and reproject vector data | Done |
-| 2b | Convert and reproject raster data | To do |
+| 2b | Convert and reproject raster data | Done |
 | 3 | Quality checks for vector data | Done |
 | 4 | Obstacle layer with terrain elevation | To do |
 | 5 | Flight corridor check (stretch goal) | To do |
