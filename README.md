@@ -20,9 +20,10 @@ obstacles with terrain.
 | --- | --- | --- |
 | 1 | Project setup and CLI | Done |
 | 2 | Convert and reproject vector data | Done |
-| 2b | Convert and reproject raster data | Done |
+| 2b | Convert and reproject raster data | To do |
 | 3 | Quality checks for vector data | Done |
-| 4 | Obstacle layer with terrain elevation | To do |
+| 4a | Obstacle summary with missing heights | Done |
+| 4b | Terrain elevation for obstacles | To do |
 | 5 | Flight corridor check (stretch goal) | To do |
 | 6 | CI pipeline and documentation | CI done |
 
@@ -48,42 +49,48 @@ geodata --help
 
 ### Prepare the test data
 
-Run these commands from the project folder. They download an OpenStreetMap extract for the Karlsruhe region and cut the roads around Karlsruhe and Pforzheim into a shapefile.
+Run these commands from the project folder. Download `karlsruhe-regbez-latest.osm.pbf` from the Geofabrik page linked below into `data/`. The box covers Karlsruhe and Pforzheim (west, south, east, north).
 
 ```bash
-mkdir -p data
 cd data
-wget https://download.geofabrik.de/europe/germany/baden-wuerttemberg/karlsruhe-regbez-latest.osm.pbf
+
+# Roads
 ogr2ogr -f "ESRI Shapefile" roads.shp karlsruhe-regbez-latest.osm.pbf lines \
   -where "highway IS NOT NULL" -spat 8.2 48.7 8.95 49.15
+
+# Obstacle points: masts, towers, chimneys, power towers, wind turbines
+ogr2ogr -f GPKG obstacle_points.gpkg karlsruhe-regbez-latest.osm.pbf points \
+  -where "man_made IN ('mast','tower','chimney') OR other_tags LIKE '%\"power\"=>\"tower\"%' OR other_tags LIKE '%\"generator:source\"=>\"wind\"%'" \
+  -spat 8.2 48.7 8.95 49.15 -nln obstacles
+
+# Power lines
+ogr2ogr -f GPKG power_lines.gpkg karlsruhe-regbez-latest.osm.pbf lines \
+  -where "other_tags LIKE '%\"power\"=>\"line\"%'" \
+  -spat 8.2 48.7 8.95 49.15 -nln power_lines
+
 cd ..
 ```
 
-- `lines` is the layer in the OSM file that holds roads and other line features.
-- `-where "highway IS NOT NULL"` keeps only roads and paths.
-- `-spat 8.2 48.7 8.95 49.15` cuts a box (west, south, east, north) around Karlsruhe and Pforzheim.
-- The `data/` folder is not tracked by Git.
+Each layer is extracted in its own command, because a spatial filter on the points layer can also affect other layers in one call.
 
-### Convert and check
+### Convert, check and summarise obstacles
 
 ```bash
 geodata convert data/roads.shp data/roads.gpkg      # default CRS: EPSG:32632
 geodata check data/roads.gpkg
+geodata obstacles data/obstacle_points.gpkg
 ```
 
-Example output on the Karlsruhe extract:
+Example output of `geodata obstacles`:
 
 ```
-Checked 223527 features: data/roads.gpkg
-OK   wrong or missing CRS: 0
-OK   missing geometries: 0
-OK   empty geometries: 0
-OK   invalid geometries: 0
-OK   duplicate geometries: 0
-OK   zero-length lines: 0
+Read 3025 obstacles: data/obstacle_points.gpkg
+chimney: 79 total, 78 without height
+mast: 564 total, 485 without height
+power tower: 2169 total, 2106 without height
+tower: 179 total, 158 without height
+wind turbine: 34 total, 27 without height
 ```
-
-`geodata check` exits with code 1 if any check fails, so it can be used in CI.
 
 ### Quality checks
 
@@ -137,7 +144,20 @@ pytest -q
 ```
 ## Findings
 
-- On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, `highway` and `other_tags`.
+**Quality checks (roads).** On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, `highway` and `other_tags`.
+
+**Obstacle heights.** In the same extract, 94% of the 3,025 obstacles have no valid `height` tag:
+
+| Type | Total | Without height | Share |
+| --- | --- | --- | --- |
+| Chimney | 79 | 78 | 99% |
+| Mast | 564 | 485 | 86% |
+| Tower | 179 | 158 | 88% |
+| Power tower | 2,169 | 2,106 | 97% |
+| Wind turbine | 34 | 27 | 79% |
+| All | 3,025 | 2,854 | 94% |
+
+Only 16 more points contain the word "height" in any form, so the result does not depend on the tag choice. OpenStreetMap heights are not a substitute for an official obstacle database.
 
 ## Limitations
 
