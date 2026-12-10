@@ -23,7 +23,7 @@ obstacles with terrain.
 | 2b | Convert and reproject raster data | To do |
 | 3 | Quality checks for vector data | Done |
 | 4a | Obstacle summary with missing heights | Done |
-| 4b | Terrain elevation for obstacles | To do |
+| 4b | Terrain elevation for obstacles | Done |
 | 5 | Flight corridor check (stretch goal) | To do |
 | 6 | CI pipeline and documentation | CI done |
 
@@ -52,6 +52,7 @@ geodata --help
 Run these commands from the project folder. Download `karlsruhe-regbez-latest.osm.pbf` from the Geofabrik page linked below into `data/`. The box covers Karlsruhe and Pforzheim (west, south, east, north).
 
 ```bash
+mkdir -p data
 cd data
 
 # Roads
@@ -69,6 +70,17 @@ ogr2ogr -f GPKG power_lines.gpkg karlsruhe-regbez-latest.osm.pbf lines \
   -spat 8.2 48.7 8.95 49.15 -nln power_lines
 
 cd ..
+```
+
+Download the terrain tiles (Copernicus DEM, two tiles) and combine them into one virtual raster:
+
+```bash
+mkdir -p data/dem
+cd data/dem
+wget https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N48_00_E008_00_DEM/Copernicus_DSM_COG_10_N48_00_E008_00_DEM.tif
+wget https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_E008_00_DEM/Copernicus_DSM_COG_10_N49_00_E008_00_DEM.tif
+gdalbuildvrt dem.vrt *.tif
+cd ../..
 ```
 
 Each layer is extracted in its own command, because a spatial filter on the points layer can also affect other layers in one call.
@@ -108,14 +120,15 @@ Data is not stored in this repository. Download it into the `data/` folder yours
 | --- | --- | --- |
 | Roads (current test data) | OpenStreetMap extract for the Karlsruhe region (`karlsruhe-regbez-latest.osm.pbf`) from [Geofabrik](https://download.geofabrik.de/europe/germany/baden-wuerttemberg/karlsruhe-regbez.html), converted with `ogr2ogr` | In use |
 | Obstacles (power lines, masts, wind turbines) | Same OpenStreetMap extract | Planned |
-| Terrain | Copernicus DEM (30 m) or SRTM | Planned |
+| Terrain | Copernicus DEM GLO-30 (about 30 m), 2 tiles (N48 E008, N49 E008), from the [AWS Open Data registry](https://registry.opendata.aws/copernicus-dem/) | In use |
 | Airspaces | OpenAIP | Optional |
 
 **Reproducibility:** the Geofabrik `-latest` file changes daily. Record your download date: `2026-12-08`.
 
 **Attribution and licences**
-- OpenStreetMap data: © OpenStreetMap contributors, licensed under the ODbL.
-- Terrain and airspace data have their own licences. Check them before reusing results.
+- Road and obstacle data: © OpenStreetMap contributors, available under the ODbL. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
+- Terrain data: Copernicus DEM GLO-30, free to use under the Copernicus DEM licence. Licence terms are linked on the [dataset page](https://registry.opendata.aws/copernicus-dem/).
+- Airspace data is not used yet and has its own licence. Check it before use.
 
 ## Project layout
 
