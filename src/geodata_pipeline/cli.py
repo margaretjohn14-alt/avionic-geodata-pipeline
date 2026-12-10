@@ -2,6 +2,7 @@ import argparse
 from geodata_pipeline.convert import convert
 import sys
 from geodata_pipeline.check import check
+from geodata_pipeline.obstacles import obstacle_report
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -9,13 +10,16 @@ def build_parser():
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    convert = sub.add_parser("convert", help="Convert and reproject a file")
-    convert.add_argument("input")
-    convert.add_argument("output")
-    convert.add_argument("--crs", default="EPSG:32632")
+    convert_cmd = sub.add_parser("convert", help="Convert and reproject a file")
+    convert_cmd.add_argument("input")
+    convert_cmd.add_argument("output")
+    convert_cmd.add_argument("--crs", default="EPSG:32632")
 
-    check = sub.add_parser("check", help="Run quality checks on a file")
-    check.add_argument("input")
+    check_cmd = sub.add_parser("check", help="Run quality checks on a file")
+    check_cmd.add_argument("input")
+
+    obstacles_cmd = sub.add_parser("obstacles", help="Count obstacles and missing heights")
+    obstacles_cmd.add_argument("input")
     return parser
 
 def main(argv=None):
@@ -32,6 +36,11 @@ def main(argv=None):
             print(f"{status} {name}: {count}")
             failed = failed or count > 0
         sys.exit(1 if failed else 0)
+    elif args.command == "obstacles":
+        n, summary = obstacle_report(args.input)
+        print(f"Read {n} obstacles: {args.input}")
+        for kind, s in sorted(summary.items()):
+            print(f"{kind}: {s['total']} total, {s['missing_height']} without height")
 
 if __name__ == "__main__":
     main()
