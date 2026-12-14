@@ -24,7 +24,7 @@ obstacles with terrain.
 | 3 | Quality checks for vector data | Done |
 | 4a | Obstacle summary with missing heights | Done |
 | 4b | Terrain elevation for obstacles | Done |
-| 5 | Flight corridor check (stretch goal) | To do |
+| 5 | Corridor query (straight line, PostGIS) | Done |
 | 6 | CI pipeline and documentation | CI done |
 
 ## Install
@@ -59,11 +59,11 @@ cd data
 ogr2ogr -f "ESRI Shapefile" roads.shp karlsruhe-regbez-latest.osm.pbf lines \
   -where "highway IS NOT NULL" -spat 8.2 48.7 8.95 49.15
 
-# Obstacle points: masts, towers, chimneys, power towers, wind turbines
+# Obstacle points: masts, towers, chimneys, power towers, wind turbines (known false positives excluded)
 ogr2ogr -f GPKG obstacle_points.gpkg karlsruhe-regbez-latest.osm.pbf points \
-  -where "man_made IN ('mast','tower','chimney') OR other_tags LIKE '%\"power\"=>\"tower\"%' OR other_tags LIKE '%\"generator:source\"=>\"wind\"%'" \
+  -where "(man_made IN ('mast','tower','chimney') OR other_tags LIKE '%\"power\"=>\"tower\"%' OR other_tags LIKE '%\"generator:source\"=>\"wind\"%') AND (other_tags IS NULL OR (other_tags NOT LIKE '%\"tower:type\"=>\"clothesline\"%' AND other_tags NOT LIKE '%\"tower:type\"=>\"diving\"%' AND other_tags NOT LIKE '%\"tower:type\"=>\"artwork\"%' AND other_tags NOT LIKE '%\"tower:type\"=>\"staircase\"%'))" \
   -spat 8.2 48.7 8.95 49.15 -nln obstacles
-
+  
 # Power lines
 ogr2ogr -f GPKG power_lines.gpkg karlsruhe-regbez-latest.osm.pbf lines \
   -where "other_tags LIKE '%\"power\"=>\"line\"%'" \
@@ -96,21 +96,20 @@ geodata obstacles data/obstacle_points.gpkg
 Example output of `geodata obstacles`:
 
 ```
-Read 3025 obstacles: data/obstacle_points.gpkg
+Read 2952 obstacles: data/obstacle_points.gpkg
+
 chimney: 79 total, 78 without height
-mast: 564 total, 485 without height
+mast: 500 total, 421 without height
 power tower: 2169 total, 2106 without height
-tower: 179 total, 158 without height
+tower: 170 total, 150 without height
 wind turbine: 34 total, 27 without height
 ```
 
 ### Quality checks
 
-- Implemented (vector): missing or wrong CRS, missing, empty and invalid
-geometries, duplicates (same geometry, `highway` and `other_tags`), zero-length lines.
+- Implemented (terrain): CRS, NaN and implausible elevation values (`geodata check-dem`).
 
-- Planned: missing height values on obstacles; raster nodata gaps, extent and
-resolution mismatch, voids in terrain data.
+- Planned: raster nodata gaps, extent and resolution mismatch.
 
 ## Data sources
 
@@ -119,7 +118,7 @@ Data is not stored in this repository. Download it into the `data/` folder yours
 | Data | Source | Status |
 | --- | --- | --- |
 | Roads (current test data) | OpenStreetMap extract for the Karlsruhe region (`karlsruhe-regbez-latest.osm.pbf`) from [Geofabrik](https://download.geofabrik.de/europe/germany/baden-wuerttemberg/karlsruhe-regbez.html), converted with `ogr2ogr` | In use |
-| Obstacles (power lines, masts, wind turbines) | Same OpenStreetMap extract | Planned |
+| Obstacles (power lines, masts, wind turbines) | Same OpenStreetMap extract | In use |
 | Terrain | Copernicus DEM GLO-30 (about 30 m), 2 tiles (N48 E008, N49 E008), from the [AWS Open Data registry](https://registry.opendata.aws/copernicus-dem/) | In use |
 | Airspaces | OpenAIP | Optional |
 
@@ -127,24 +126,32 @@ Data is not stored in this repository. Download it into the `data/` folder yours
 
 **Attribution and licences**
 - Road and obstacle data: © OpenStreetMap contributors, available under the ODbL. See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
-- Terrain data: Copernicus DEM GLO-30, free to use under the Copernicus DEM licence. Licence terms are linked on the [dataset page](https://registry.opendata.aws/copernicus-dem/).
+- Terrain data: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. Licence: [Licence for the use of the Copernicus WorldDEM-30](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf).
 - Airspace data is not used yet and has its own licence. Check it before use.
 
 ## Project layout
 
 ```
 avionic-geodata-pipeline/
+  scripts/
+    load_gis.py
+  sql/
+    queries.sql
   src/geodata_pipeline/  
     cli.py                
     check.py
     convert.py
+    dem.py
+    obstacles.py
   tests/
     test_check.py
     test_cli.py
-    test_convert.py                  
+    test_convert.py
+    test_dem.py
+    test_obstacles.py                  
   data/                   
   pyproject.toml          
-  .githib/workflows/
+  .githib/workflows/.
   README.md
 ```
 
@@ -155,13 +162,14 @@ conda activate geodata
 pip install -e ".[dev]"
 pytest -q
 ```
+
 ## Findings
 
 **Quality checks (roads).** On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, `highway` and `other_tags`.
 
 **Obstacle heights.** 
 Before counting, 73 known false positives were removed during extraction (40 clothesline poles, 24 artworks, 8 diving towers, 1 staircase). About 200 lighting masts stay in the data because their height is unknown, so some small structures are still included.
-In the same extract, 94% of the 3,025 obstacles have no valid `height` tag:
+In the same extract, 94% of the 2,952 obstacles have no valid `height` tag:
 
 | Type | Total | Without height | Share |
 | --- | --- | --- | --- |
