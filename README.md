@@ -1,7 +1,6 @@
 # Avionic Geodata Pipeline
 
-A small command-line tool that converts, checks and prepares open geodata
-(vector, raster and terrain) for map and navigation applications.
+A small command-line tool that converts and checks open vector data, checks terrain data, and combines obstacles with terrain elevation, as a basis for map and navigation applications.
 
 Inspired by public information on avionic map systems. 
 
@@ -20,7 +19,7 @@ obstacles with terrain.
 | --- | --- | --- |
 | 1 | Project setup and CLI | Done |
 | 2 | Convert and reproject vector data | Done |
-| 2b | Convert and reproject raster data | To do |
+| 2b | Convert and reproject raster data | Done |
 | 3 | Quality checks for vector data | Done |
 | 4a | Obstacle summary with missing heights | Done |
 | 4b | Terrain elevation for obstacles | Done |
@@ -71,6 +70,19 @@ ogr2ogr -f GPKG power_lines.gpkg karlsruhe-regbez-latest.osm.pbf lines \
 
 cd ..
 ```
+### Reproject a raster
+
+```bash
+geodata reproject-raster data/dem/dem.vrt data/dem_utm32.tif
+```
+
+The default CRS is EPSG:32632 and the default resampling is `bilinear`, which suits continuous data such as elevation. Use `--resampling nearest` for classes such as land cover.
+
+```bash
+geodata reproject-raster landcover.tif landcover_utm32.tif --resampling nearest
+```
+
+Reprojection resamples the values (the minimum elevation of the example DEM moves from 67.4 m to 70.3 m). Elevation sampling for obstacles therefore uses the original DEM.
 
 Download the terrain tiles (Copernicus DEM, two tiles) and combine them into one virtual raster:
 
