@@ -159,25 +159,50 @@ pytest -q
 
 **Quality checks (roads).** On the Karlsruhe region extract (223,527 road segments) all checks pass. A first version flagged 20 duplicates, which were indoor ways stacked on different levels. The rule now compares geometry, `highway` and `other_tags`.
 
-**Obstacle heights.** In the same extract, 94% of the 3,025 obstacles have no valid `height` tag:
+**Obstacle heights.** 
+Before counting, 73 known false positives were removed during extraction (40 clothesline poles, 24 artworks, 8 diving towers, 1 staircase). About 200 lighting masts stay in the data because their height is unknown, so some small structures are still included.
+In the same extract, 94% of the 3,025 obstacles have no valid `height` tag:
 
 | Type | Total | Without height | Share |
 | --- | --- | --- | --- |
 | Chimney | 79 | 78 | 99% |
-| Mast | 564 | 485 | 86% |
-| Tower | 179 | 158 | 88% |
+| Mast | 500 | 421 | 84% |
+| Tower | 170 | 150 | 88% |
 | Power tower | 2,169 | 2,106 | 97% |
 | Wind turbine | 34 | 27 | 79% |
-| All | 3,025 | 2,854 | 94% |
+| All | 2,952 | 2,782 | 94% |
 
-Only 16 more points contain the word "height" in any form, so the result does not depend on the tag choice. OpenStreetMap heights are not a substitute for an official obstacle database.
+Only 170 of the 2,952 obstacles have a height, so most of the layer cannot be ranked by height.
+
+## PostGIS 
+
+Loads the obstacle and power line layers into PostGIS and runs example queries.
+
+    read -s -p "Choose a throwaway DB password: " DBPASS; export DBPASS; echo
+    docker run --name geodb -e POSTGRES_PASSWORD="$DBPASS" -p 127.0.0.1:5432:5432 -d postgis/postgis
+    export PGPASSWORD="$DBPASS"
+    pip install -e ".[postgis]"
+    python scripts/load_postgis.py
+    docker exec -i geodb psql -U postgres < sql/queries.sql
+
+The queries in `sql/queries.sql`:
+1. Obstacle count per type and how many have no height. 
+2. Obstacles within 2 km of Karlsruhe centre, nearest first.
+3. The 10 highest estimated obstacle tops (height above sea level).
+4. Obstacles within 1 km of the straight line Karlsruhe to Pforzheim.
+
+Notes:
+- Distances use `geography` casts, so they are in metres.
+- The corridor is a straight line between the two city centres, not a flight route.
+- Query 3 ranks by height above sea level, so hilltop structures come first. Only
+  obstacles with a known height can appear (about 6% of the layer).
 
 ## Limitations
 
-- Uses open data only. No certified aviation databases.
-- Not for navigation or flight use.
-- Results depend on the quality and completeness of OpenStreetMap tags,
-  for example obstacle heights.
+- Most obstacles have no height. Only 170 of 2,952 (5.8%) have a valid `height` tag, so height results cover only these.
+- The obstacle layer is not fully clean. Known false positives are removed (clothesline, artwork, diving, staircase), but about 200 lighting masts stay because their height is unknown.
+- The DEM is a surface model. It includes buildings and trees, so `top_elev_est_m` is only an estimate.
+- The corridor is a straight line between two city centres, not a flight route.
 - Test data was converted through a shapefile, which truncates long text fields, so other_tags may be cut for some features.
 
 ## Licence
