@@ -4,6 +4,8 @@ import sys
 from geodata_pipeline.check import check
 from geodata_pipeline.obstacles import obstacle_report
 from geodata_pipeline.dem import check_dem, elevate
+from geodata_pipeline.raster import reproject_raster
+
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -29,6 +31,14 @@ def build_parser():
     elevate_cmd.add_argument("points")
     elevate_cmd.add_argument("dem")
     elevate_cmd.add_argument("output")
+    
+    reproject_cmd = sub.add_parser("reproject-raster", help="Reproject a raster to another CRS")
+    reproject_cmd.add_argument("input")
+    reproject_cmd.add_argument("output")
+    reproject_cmd.add_argument("--crs", default="EPSG:32632")
+    reproject_cmd.add_argument(
+        "--resampling", default="bilinear", choices=["nearest", "bilinear", "cubic"]
+    )
     return parser
 
 def main(argv=None):
@@ -64,6 +74,9 @@ def main(argv=None):
         stats = elevate(args.points, args.dem, args.output)
         for name, value in stats.items():
             print(f"{name}: {value}")
+    elif args.command == "reproject-raster":
+        width, height = reproject_raster(args.input, args.output, args.crs, args.resampling)
+        print(f"Reprojected to {args.crs}: {args.output} ({width} x {height} pixels)")
 
 if __name__ == "__main__":
     main()
